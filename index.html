@@ -1,0 +1,1426 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kenneth's Console</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #1E1B18;
+      --text: #F4EFEA;
+      --accent: #D4C5B9;
+      --gold: #C9A96E;
+      --gold-dim: #8B7355;
+      --panel-metal: #2A2622;
+      --panel-wood: #3D2E1E;
+      --panel-border: #4A3D2E;
+      --knob-track: #1A1714;
+      --scenario-glow: rgba(230, 140, 90, 0.06);
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Playfair Display', 'Georgia', serif;
+      overflow: hidden;
+    }
+
+    /* ── AMBIENT ATMOSPHERE ── */
+    #atmosphere {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(ellipse 80% 60% at 50% 30%, var(--scenario-glow), transparent 70%);
+      pointer-events: none;
+      transition: background 0.8s ease;
+      z-index: 0;
+    }
+
+    /* ── LAYOUT ── */
+    #app {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      z-index: 1;
+    }
+
+    /* ── STAGE (top 60%) ── */
+    #stage {
+      flex: 0 0 60%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      padding: 2rem;
+      overflow: hidden;
+    }
+
+    #stage-bg {
+      position: absolute;
+      inset: 0;
+      transition: background 0.8s ease, opacity 0.8s ease;
+      pointer-events: none;
+    }
+
+    .stage-title {
+      position: relative;
+      text-align: center;
+      z-index: 2;
+    }
+
+    .stage-title h1 {
+      font-size: clamp(2.8rem, 6vw, 5rem);
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: var(--text);
+      line-height: 1;
+    }
+
+    .stage-title h1 span {
+      color: var(--gold);
+    }
+
+    .stage-subtitle {
+      font-size: 0.78rem;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-top: 0.6rem;
+      opacity: 0.7;
+    }
+
+    /* scenario label */
+    #scenario-label {
+      position: relative;
+      z-index: 2;
+      margin-top: 2.4rem;
+      text-align: center;
+      transition: opacity 0.4s ease;
+    }
+
+    #scenario-label .sc-name-en {
+      font-size: 1.1rem;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      color: var(--text);
+      opacity: 0.9;
+    }
+
+    #scenario-label .sc-name-zh {
+      font-size: 0.82rem;
+      letter-spacing: 0.18em;
+      color: var(--accent);
+      margin-top: 0.25rem;
+      opacity: 0.65;
+    }
+
+    /* ambient particle dots */
+    #particles {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 1;
+    }
+
+    .particle {
+      position: absolute;
+      border-radius: 50%;
+      background: rgba(201, 169, 110, 0.25);
+      animation: float linear infinite;
+    }
+
+    @keyframes float {
+      0%   { transform: translateY(100%) scale(0); opacity: 0; }
+      10%  { opacity: 1; }
+      90%  { opacity: 0.6; }
+      100% { transform: translateY(-100%) scale(1.5); opacity: 0; }
+    }
+
+    /* ── PANEL (bottom 40%) ── */
+    #panel {
+      flex: 0 0 40%;
+      position: relative;
+      display: flex;
+      align-items: stretch;
+      border-top: 2px solid var(--panel-border);
+      overflow: hidden;
+    }
+
+    /* brushed metal base */
+    #panel::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background:
+        repeating-linear-gradient(
+          90deg,
+          transparent,
+          transparent 2px,
+          rgba(255,255,255,0.013) 2px,
+          rgba(255,255,255,0.013) 4px
+        ),
+        linear-gradient(180deg, #2E2925 0%, #231F1C 50%, #1E1B18 100%);
+      pointer-events: none;
+    }
+
+    /* wood accent strip at top of panel */
+    #panel-wood-strip {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 6px;
+      background: linear-gradient(90deg,
+        #5C3D1E 0%, #7A5230 20%, #6B4826 40%, #8A6038 60%, #6B4826 80%, #5C3D1E 100%);
+      box-shadow: 0 2px 12px rgba(0,0,0,0.5);
+    }
+
+    /* panel inner layout */
+    #panel-inner {
+      position: relative;
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 0;
+      padding: 1.8rem 2rem 1.4rem;
+      z-index: 1;
+    }
+
+    .panel-section {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 0 1rem;
+    }
+
+    .panel-section:not(:last-child) {
+      border-right: 1px solid rgba(255,255,255,0.07);
+    }
+
+    .panel-label {
+      font-size: 0.6rem;
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      color: var(--accent);
+      opacity: 0.55;
+      margin-bottom: 1rem;
+      text-align: center;
+    }
+
+    /* ── SCENARIO DIAL ── */
+    #dial-section { grid-column: 1; }
+
+    #dial-container {
+      position: relative;
+      width: 180px;
+      height: 180px;
+    }
+
+    #dial-ring {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #3A3530, #1A1714 70%);
+      box-shadow:
+        0 0 0 3px #4A3D2E,
+        0 0 0 5px #2A2520,
+        inset 0 2px 8px rgba(0,0,0,0.8),
+        0 4px 24px rgba(0,0,0,0.6);
+    }
+
+    /* scenario tick marks */
+    .dial-tick {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 100%;
+      height: 100%;
+      transform: translate(-50%, -50%);
+    }
+
+    .dial-tick-item {
+      position: absolute;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+
+    .dial-tick-item:hover .tick-dot { background: var(--gold); box-shadow: 0 0 8px var(--gold); }
+
+    .tick-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--gold-dim);
+      transition: all 0.3s ease;
+    }
+
+    .tick-dot.active {
+      background: var(--gold);
+      box-shadow: 0 0 12px var(--gold), 0 0 4px rgba(201,169,110,0.8);
+    }
+
+    .tick-label {
+      font-size: 0.5rem;
+      letter-spacing: 0.1em;
+      color: var(--accent);
+      opacity: 0.6;
+      margin-top: 2px;
+      white-space: nowrap;
+      text-align: center;
+      line-height: 1.3;
+    }
+
+    .tick-label.active { opacity: 1; color: var(--gold); }
+
+    /* needle indicator in center of dial */
+    #dial-needle-wrap {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #dial-center {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 40% 35%, #5A5048, #2A2420);
+      box-shadow:
+        0 0 0 2px #4A3D2E,
+        inset 0 1px 4px rgba(0,0,0,0.7),
+        0 2px 8px rgba(0,0,0,0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    #dial-indicator {
+      width: 3px;
+      height: 14px;
+      background: linear-gradient(to top, transparent, var(--gold));
+      border-radius: 2px;
+      transform-origin: bottom center;
+      transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+      position: absolute;
+      bottom: 50%;
+      left: 50%;
+      margin-left: -1.5px;
+    }
+
+    /* ── KNOBS SECTION ── */
+    #knobs-section { grid-column: 2; }
+
+    .knob-row {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .knob-item {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    .knob-label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+
+    .knob-name {
+      font-size: 0.58rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--accent);
+      opacity: 0.7;
+    }
+
+    .knob-name-zh {
+      font-size: 0.62rem;
+      letter-spacing: 0.1em;
+      color: var(--gold-dim);
+    }
+
+    /* custom slider */
+    .knob-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 2px;
+      background: var(--knob-track);
+      outline: none;
+      position: relative;
+      cursor: pointer;
+      box-shadow: inset 0 1px 3px rgba(0,0,0,0.8);
+    }
+
+    .knob-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 38% 35%, #D4A96E, #8B6A35);
+      box-shadow:
+        0 0 0 2px #5C3D1E,
+        0 2px 6px rgba(0,0,0,0.6),
+        inset 0 1px 2px rgba(255,255,255,0.15);
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .knob-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+      box-shadow:
+        0 0 0 2px #7A5230,
+        0 0 10px rgba(201,169,110,0.4),
+        0 2px 6px rgba(0,0,0,0.6);
+    }
+
+    .knob-slider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 38% 35%, #D4A96E, #8B6A35);
+      border: 2px solid #5C3D1E;
+      cursor: pointer;
+    }
+
+    /* slider fill track illusion via JS */
+    .slider-track-wrap {
+      position: relative;
+    }
+
+    .slider-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      height: 4px;
+      border-radius: 2px;
+      background: linear-gradient(90deg, #8B6A35, var(--gold));
+      pointer-events: none;
+      transition: width 0.05s linear;
+    }
+
+    /* ── FORTUNE COOKIE SECTION ── */
+    #cookie-section { grid-column: 3; }
+
+    #cookie-btn {
+      position: relative;
+      background: none;
+      border: none;
+      cursor: pointer;
+      outline: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.8rem;
+      padding: 0.4rem;
+    }
+
+    #cookie-visual {
+      width: 72px;
+      height: 56px;
+      position: relative;
+      filter: drop-shadow(0 4px 12px rgba(201,169,110,0.25));
+      animation: pulse-glow 3s ease-in-out infinite;
+    }
+
+    @keyframes pulse-glow {
+      0%, 100% { filter: drop-shadow(0 4px 12px rgba(201,169,110,0.2)); }
+      50%       { filter: drop-shadow(0 4px 20px rgba(201,169,110,0.55)); }
+    }
+
+    #cookie-visual svg { width: 100%; height: 100%; }
+
+    #cookie-btn:hover #cookie-visual { animation: none; filter: drop-shadow(0 4px 22px rgba(201,169,110,0.7)); transform: scale(1.06); transition: transform 0.2s ease; }
+
+    .cookie-btn-label {
+      font-size: 0.62rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--gold);
+      opacity: 0.8;
+      text-align: center;
+      line-height: 1.6;
+    }
+
+    .cookie-btn-label-zh {
+      font-size: 0.7rem;
+      letter-spacing: 0.12em;
+      color: var(--accent);
+      opacity: 0.6;
+    }
+
+    /* ── FORTUNE OVERLAY ── */
+    #fortune-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(10, 8, 6, 0);
+      pointer-events: none;
+      transition: background 0.5s ease;
+    }
+
+    #fortune-overlay.visible {
+      background: rgba(10, 8, 6, 0.82);
+      pointer-events: all;
+    }
+
+    #fortune-card {
+      position: relative;
+      max-width: 520px;
+      width: 90%;
+      background: linear-gradient(160deg, #F0E8DB 0%, #E8DDD0 40%, #DDD0C0 100%);
+      border-radius: 4px;
+      padding: 2.8rem 2.6rem 2.2rem;
+      color: #2A1F14;
+      transform: translateY(40px) scale(0.94);
+      opacity: 0;
+      transition: transform 0.55s cubic-bezier(0.34, 1.4, 0.64, 1), opacity 0.45s ease;
+      box-shadow:
+        0 24px 80px rgba(0,0,0,0.6),
+        0 0 0 1px rgba(201,169,110,0.3),
+        inset 0 1px 0 rgba(255,255,255,0.6);
+    }
+
+    /* paper texture lines */
+    #fortune-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(
+        transparent,
+        transparent 27px,
+        rgba(139,107,64,0.08) 27px,
+        rgba(139,107,64,0.08) 28px
+      );
+      border-radius: 4px;
+      pointer-events: none;
+    }
+
+    #fortune-overlay.visible #fortune-card {
+      transform: translateY(0) scale(1);
+      opacity: 1;
+    }
+
+    .fortune-tag {
+      font-size: 0.6rem;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: #8B6A35;
+      margin-bottom: 0.8rem;
+      opacity: 0.8;
+    }
+
+    .fortune-title {
+      font-size: 1.35rem;
+      font-weight: 600;
+      color: #1A1208;
+      margin-bottom: 1.2rem;
+      line-height: 1.4;
+      font-family: 'Playfair Display', 'Georgia', serif;
+    }
+
+    .fortune-content {
+      font-size: 0.9rem;
+      line-height: 1.85;
+      letter-spacing: 0.06em;
+      color: #3A2D1E;
+      margin-bottom: 1.4rem;
+      font-family: 'Playfair Display', 'Georgia', serif;
+    }
+
+    .fortune-decoding {
+      border-top: 1px solid rgba(139,107,64,0.2);
+      padding-top: 1rem;
+      font-size: 0.82rem;
+      line-height: 1.8;
+      letter-spacing: 0.06em;
+      color: #6B4826;
+      font-style: italic;
+      font-family: 'Playfair Display', 'Georgia', serif;
+    }
+
+    .fortune-image-placeholder {
+      width: 100%;
+      height: 140px;
+      background: linear-gradient(135deg, #D4C5A9, #BFA882);
+      border-radius: 3px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 1.2rem;
+      font-size: 0.72rem;
+      letter-spacing: 0.08em;
+      color: #8B6A35;
+      text-align: center;
+      padding: 1rem;
+      font-style: italic;
+      border: 1px dashed rgba(139,107,64,0.4);
+    }
+
+    .fortune-audio-placeholder {
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+      background: rgba(139,107,64,0.12);
+      border: 1px solid rgba(139,107,64,0.25);
+      border-radius: 3px;
+      padding: 0.8rem 1rem;
+      margin-bottom: 1.2rem;
+      cursor: pointer;
+    }
+
+    .audio-play-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #C9A96E, #8B6A35);
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+
+    .audio-play-btn svg { width: 14px; height: 14px; fill: #F4EFEA; }
+
+    .audio-label {
+      font-size: 0.72rem;
+      letter-spacing: 0.08em;
+      color: #6B4826;
+      font-style: italic;
+    }
+
+    .fortune-actions {
+      display: flex;
+      gap: 0.8rem;
+      margin-top: 1.6rem;
+    }
+
+    .fortune-btn {
+      flex: 1;
+      padding: 0.65rem 1rem;
+      border-radius: 3px;
+      border: 1px solid rgba(139,107,64,0.35);
+      background: transparent;
+      color: #6B4826;
+      font-family: 'Playfair Display', 'Georgia', serif;
+      font-size: 0.75rem;
+      letter-spacing: 0.12em;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      text-align: center;
+    }
+
+    .fortune-btn:hover {
+      background: rgba(139,107,64,0.12);
+      border-color: rgba(139,107,64,0.6);
+    }
+
+    .fortune-btn.primary {
+      background: linear-gradient(135deg, #C9A96E 0%, #8B6A35 100%);
+      border-color: transparent;
+      color: #F4EFEA;
+    }
+
+    .fortune-btn.primary:hover { opacity: 0.9; }
+
+    /* ── COOKIE CRACK ANIMATION ── */
+    #cookie-crack {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .crack-half {
+      position: absolute;
+      transition: transform 0.45s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.4s ease;
+    }
+
+    .crack-half.top { transform: translateY(0) rotate(0); }
+    .crack-half.bottom { transform: translateY(0) rotate(0); }
+
+    .crack-half.split-top { transform: translateY(-60px) rotate(-8deg); opacity: 0; }
+    .crack-half.split-bottom { transform: translateY(60px) rotate(8deg); opacity: 0; }
+
+    /* VU meters / decorative LEDs */
+    #vu-meters {
+      position: absolute;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 3px;
+      opacity: 0.5;
+    }
+
+    .vu-bar {
+      width: 3px;
+      border-radius: 1px;
+      background: var(--gold-dim);
+      animation: vu-dance 1.2s ease-in-out infinite alternate;
+    }
+
+    @keyframes vu-dance {
+      from { height: 4px; background: var(--gold-dim); }
+      to   { height: var(--h); background: var(--gold); }
+    }
+
+    /* scenario-specific stage backgrounds */
+    .sc-summer-court  { background: radial-gradient(ellipse 70% 80% at 60% 40%, rgba(255,200,50,0.18) 0%, transparent 60%), linear-gradient(160deg, #0D1B2E 0%, #162035 50%, #1A2840 100%); }
+    .sc-winter-powder { background: radial-gradient(ellipse 80% 60% at 50% 20%, rgba(240,230,200,0.22) 0%, transparent 60%), linear-gradient(160deg, #D8E4F0 0%, #C5D4E8 40%, #A8BDD4 100%); }
+    .sc-central-perk  { background: radial-gradient(ellipse 60% 70% at 40% 60%, rgba(200,120,40,0.25) 0%, transparent 55%), linear-gradient(160deg, #1A2018 0%, #212B1E 50%, #2A1F0E 100%); }
+    .sc-late-night    { background: radial-gradient(ellipse 70% 60% at 55% 45%, rgba(220,60,40,0.18) 0%, transparent 55%), linear-gradient(160deg, #1A0E08 0%, #220D0A 50%, #1E1208 100%); }
+    .sc-puppy-grass   { background: radial-gradient(ellipse 80% 60% at 45% 30%, rgba(100,160,60,0.2) 0%, transparent 60%), linear-gradient(160deg, #0F1A0A 0%, #192210 50%, #1E2A14 100%); }
+
+    /* atmosphere glows per scenario */
+    .atm-summer-court  { background: radial-gradient(ellipse 80% 60% at 60% 30%, rgba(255,200,60,0.09), transparent 70%); }
+    .atm-winter-powder { background: radial-gradient(ellipse 80% 60% at 50% 20%, rgba(200,220,255,0.07), transparent 70%); }
+    .atm-central-perk  { background: radial-gradient(ellipse 80% 60% at 45% 40%, rgba(230,100,40,0.09), transparent 70%); }
+    .atm-late-night    { background: radial-gradient(ellipse 80% 60% at 55% 35%, rgba(220,50,30,0.08), transparent 70%); }
+    .atm-puppy-grass   { background: radial-gradient(ellipse 80% 60% at 45% 25%, rgba(80,180,50,0.08), transparent 70%); }
+
+    /* power LED */
+    #power-led {
+      position: absolute;
+      top: 1rem;
+      right: 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.52rem;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--accent);
+      opacity: 0.45;
+    }
+
+    .led-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #3DBA6E;
+      box-shadow: 0 0 6px #3DBA6E, 0 0 12px rgba(61,186,110,0.5);
+      animation: led-pulse 2.5s ease-in-out infinite;
+    }
+
+    @keyframes led-pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    /* model tag */
+    #model-tag {
+      position: absolute;
+      bottom: 0.7rem;
+      right: 1.5rem;
+      font-size: 0.48rem;
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      color: var(--accent);
+      opacity: 0.25;
+    }
+
+    /* scroll hint on stage */
+    #now-playing {
+      position: absolute;
+      bottom: 1.2rem;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 0.55rem;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--accent);
+      opacity: 0.35;
+      white-space: nowrap;
+      z-index: 2;
+    }
+
+    /* fortune counter */
+    #fortune-counter {
+      position: absolute;
+      top: 0.8rem;
+      left: 0;
+      right: 0;
+      text-align: center;
+      font-size: 0.52rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--accent);
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+
+    #fortune-card:hover #fortune-counter { opacity: 0.5; }
+
+    /* responsive mobile */
+    @media (max-width: 640px) {
+      #stage { flex: 0 0 45%; }
+      #panel { flex: 0 0 55%; }
+      #panel-inner {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto auto auto;
+        overflow-y: auto;
+        padding: 1rem;
+        gap: 1rem;
+      }
+      #dial-section, #knobs-section, #cookie-section { grid-column: 1; }
+      .panel-section:not(:last-child) { border-right: none; border-bottom: 1px solid rgba(255,255,255,0.07); padding-bottom: 1rem; }
+      #dial-container { width: 140px; height: 140px; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="atmosphere"></div>
+<div id="cookie-crack"></div>
+
+<div id="app">
+  <!-- ── STAGE ── -->
+  <section id="stage">
+    <div id="stage-bg" class="sc-summer-court"></div>
+    <div id="particles"></div>
+
+    <div class="stage-title">
+      <h1>Kenneth<span>.</span></h1>
+      <p class="stage-subtitle">A Console, Made With Love</p>
+    </div>
+
+    <div id="scenario-label">
+      <div class="sc-name-en" id="sc-name-en">Summer Court</div>
+      <div class="sc-name-zh" id="sc-name-zh">夏夜球场</div>
+    </div>
+
+    <div id="now-playing">Now Playing · Ambient Soundscape</div>
+  </section>
+
+  <!-- ── PANEL ── -->
+  <section id="panel">
+    <div id="panel-wood-strip"></div>
+
+    <div id="panel-inner">
+
+      <!-- DIAL -->
+      <div class="panel-section" id="dial-section">
+        <div class="panel-label">Scenario · 场景</div>
+        <div id="dial-container">
+          <div id="dial-ring"></div>
+          <div id="dial-needle-wrap">
+            <div id="dial-center">
+              <div id="dial-indicator"></div>
+            </div>
+          </div>
+          <!-- ticks rendered by JS -->
+        </div>
+      </div>
+
+      <!-- KNOBS -->
+      <div class="panel-section" id="knobs-section">
+        <div class="panel-label">Atmosphere · 氛围</div>
+        <div class="knob-row">
+          <div class="knob-item">
+            <div class="knob-label-row">
+              <span class="knob-name">Wind &amp; Breeze</span>
+              <span class="knob-name-zh">风感</span>
+            </div>
+            <div class="slider-track-wrap">
+              <input type="range" class="knob-slider" id="knob-wind" min="0" max="100" value="20" />
+              <div class="slider-fill" id="fill-wind" style="width:20%"></div>
+            </div>
+          </div>
+          <div class="knob-item">
+            <div class="knob-label-row">
+              <span class="knob-name">Sparks &amp; Life</span>
+              <span class="knob-name-zh">烟火</span>
+            </div>
+            <div class="slider-track-wrap">
+              <input type="range" class="knob-slider" id="knob-sparks" min="0" max="100" value="20" />
+              <div class="slider-fill" id="fill-sparks" style="width:20%"></div>
+            </div>
+          </div>
+          <div class="knob-item">
+            <div class="knob-label-row">
+              <span class="knob-name">Melody</span>
+              <span class="knob-name-zh">粤语</span>
+            </div>
+            <div class="slider-track-wrap">
+              <input type="range" class="knob-slider" id="knob-melody" min="0" max="100" value="20" />
+              <div class="slider-fill" id="fill-melody" style="width:20%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- FORTUNE COOKIE -->
+      <div class="panel-section" id="cookie-section">
+        <div class="panel-label">Fortune Cookie · 幸运饼干</div>
+        <button id="cookie-btn" aria-label="Open Fortune Cookie">
+          <div id="cookie-visual">
+            <svg viewBox="0 0 72 56" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <!-- fortune cookie shape -->
+              <defs>
+                <radialGradient id="cg1" cx="40%" cy="35%" r="60%">
+                  <stop offset="0%" stop-color="#E8C07A"/>
+                  <stop offset="100%" stop-color="#A07830"/>
+                </radialGradient>
+                <radialGradient id="cg2" cx="40%" cy="35%" r="60%">
+                  <stop offset="0%" stop-color="#D4A85A"/>
+                  <stop offset="100%" stop-color="#8B6020"/>
+                </radialGradient>
+              </defs>
+              <!-- top half -->
+              <path d="M36 6 C20 6 6 16 6 26 C6 30 10 34 18 36 L36 30 L54 36 C62 34 66 30 66 26 C66 16 52 6 36 6Z" fill="url(#cg1)" />
+              <!-- bottom half -->
+              <path d="M18 36 C10 38 6 42 6 46 C6 52 18 56 36 50 C54 56 66 52 66 46 C66 42 62 38 54 36 L36 30 L18 36Z" fill="url(#cg2)" />
+              <!-- crease line -->
+              <path d="M18 36 C24 32 30 30 36 30 C42 30 48 32 54 36" stroke="#C89040" stroke-width="1.5" fill="none" opacity="0.7"/>
+              <!-- paper slip hint -->
+              <rect x="30" y="28" width="12" height="4" rx="1" fill="#F0E8D0" opacity="0.8"/>
+              <!-- shine -->
+              <ellipse cx="26" cy="16" rx="8" ry="4" fill="rgba(255,255,255,0.15)" transform="rotate(-15 26 16)"/>
+            </svg>
+          </div>
+          <div class="cookie-btn-label">
+            Open Fortune<br/>
+            <span class="cookie-btn-label-zh">拆开看看</span>
+          </div>
+        </button>
+      </div>
+
+    </div>
+
+    <!-- decorative elements -->
+    <div id="power-led">
+      <div class="led-dot"></div>
+      <span>On Air</span>
+    </div>
+
+    <div id="vu-meters"></div>
+    <div id="model-tag">KC-2026 · Rev. A</div>
+  </section>
+</div>
+
+<!-- ── FORTUNE OVERLAY ── -->
+<div id="fortune-overlay">
+  <div id="fortune-card">
+    <div class="fortune-tag" id="f-tag"></div>
+    <div class="fortune-title" id="f-title"></div>
+    <div id="f-media"></div>
+    <div class="fortune-content" id="f-content"></div>
+    <div class="fortune-decoding" id="f-decoding"></div>
+    <div class="fortune-actions">
+      <button class="fortune-btn" id="btn-next">再拆一个 · Next Memory</button>
+      <button class="fortune-btn primary" id="btn-back">返回主页 · Back</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ════════════════════════════════════════
+   DATA
+════════════════════════════════════════ */
+const kennethMemories = [
+  {
+    id: 1,
+    type: "text",
+    tag: "The Wild & Brave · 莽撞的少年感",
+    title: "关于"怕热的深圳人"",
+    content: "打球时别人还没流汗，你已经湿透了，每次都要带一整个大包的毛巾和衣服。别人笑你："你不是深圳人吗，怎么这么怕热？"你总会理直气壮地反驳："深圳人就不能怕热吗？"",
+    decoding: "这就是你。不被所谓的标签定义，永远真实、坦荡地面对自己的生理感受和不完美。"
+  },
+  {
+    id: 2,
+    type: "image",
+    tag: "The Wild & Brave · 莽撞的少年感",
+    title: "雪场上的"不死之身"",
+    content: "在雪场上，你有着一种奇怪又迷人的"莽撞自信"。明明没有练过，却敢在毫无经验的情况下尝试前手翻和后手翻。你不怕摔，拍拍屁股站起来就继续往前走，因为你觉得"只要死不了，都没关系"。",
+    decoding: "这就是你。在热爱的事情面前，你体内藏着一个无所畏惧的硬核少年。你的勇敢，从来不需要别人批准。",
+    imgPlaceholder: "A photo of Kenneth on a snowy ski slope, smiling confidently."
+  },
+  {
+    id: 3,
+    type: "text",
+    tag: "The Deep & Soft · 滚烫的善意",
+    title: "为了小狗，底线可以无限后退",
+    content: "你是个有点精神洁癖的人，极其讨厌脏水溅到身上，受不了血腥和不雅的场面。但唯独为了小狗，你什么都可以做。看到过得不好的狗狗，你会不敢看，甚至会悄悄掉眼泪。",
+    decoding: "你的善良不是抽象的口号，而是具体的慈悲。你对弱小的共情，是这个世界上最清澈、最珍贵的资产。"
+  },
+  {
+    id: 4,
+    type: "text",
+    tag: "The Deep & Soft · 滚烫的善意",
+    title: "3 万字的专注",
+    content: "喜欢 AI 的时候，你会一个人在早上静静地坐在电脑前，一篇篇翻阅文章，极其专注地写下 3 万字的文档。你也会看虎扑，因为你想通过那些粗糙的文字，去理解这个世界上最真实的人、最真实的情感和困境。",
+    decoding: "你拥有罕见的深度思考能力和对人类社会的宏大关怀。当你沉浸在自己的精神世界里时，你整个人都在闪光。"
+  },
+  {
+    id: 5,
+    type: "text",
+    tag: "The Warm & Comfy · 烟火气的幸福",
+    title: "全宇宙最可爱的"吃货执念"",
+    content: "吃东西是你最大的乐趣之一。你最常挂在嘴边的话是"我最近都没吃好"。最让你抓狂的痛苦不是没得吃，而是"今天晚上吃得很不好，但我居然已经饱了！"",
+    decoding: "一个会对"吃得不好但吃饱了"感到困扰的人，一定是个对生活品质有着崇高坚持的人。夏夜、球赛、朋友、一碗潮汕粥或炒面，你的幸福总是这么热气腾腾。"
+  },
+  {
+    id: 6,
+    type: "image",
+    tag: "The Warm & Comfy · 烟火气的幸福",
+    title: "藏在亮色衣服里的秘密",
+    content: "从以前只穿一身黑的时尚型男，到现在的亮粉、亮黄、亮绿和亮蓝。不再那么在乎别人的眼光，只在乎自己穿什么开心；但依然会花很久的时间，挑一条版型完美的短裤。",
+    decoding: "你越来越接纳自己、取悦自己了。这些亮晶晶的颜色，就是你内心越来越充盈和快乐的证据。",
+    imgPlaceholder: "A photo of Kenneth wearing a vibrant, bright pink or bright yellow stylish outfit."
+  },
+  {
+    id: 7,
+    type: "text",
+    tag: "The Social Goldie · 大金毛的社交",
+    title: "慢热的顶级守护者",
+    content: "在不熟悉的人群里，你总是安静、内敛，甚至走神玩手机。可一旦跨过了第一关，你就是群里发言最踊跃、最主动关心别人的那一个。只要朋友有需求，你从不反驳，永远在努力帮对方实现。",
+    decoding: "你不是不会社交，你只是把最珍贵的真心，留给了值得的人。你是一个像大金毛一样让人感到绝对安全的存在。"
+  },
+  {
+    id: 8,
+    type: "text",
+    tag: "The Social Goldie · 大金毛的社交",
+    title: "南人北相的奇妙幽默",
+    content: "听着陈奕迅的粤语歌、讲着塑料粤语长大，却又对春晚小品、奇人奇妙夜的梗如数家珍。一边嘲笑北方的幽默，一边又觉得自己"南人北相"。",
+    decoding: "这种奇妙的融合，构成了你独特的、极具烟火气的幽默感。"
+  },
+  {
+    id: 9,
+    type: "audio_card",
+    tag: "Kenneth's Oasis · 理想之境",
+    title: "Kenneth 的理想国",
+    content: ""你一直想要找到一个地方：夏天不热，冬天不冷；冬天可以滑雪，推开窗可以看到很多绿色，生活又很方便。"",
+    decoding: "世界这么大，我们慢慢找，总会找到的。但在找到那个地方之前，希望这个小网页，能成为你在任何疲惫时刻，随时可以接入的、恒温的绿洲。无论你在哪，无论你现在觉得自己是谁——在我心里，你都是最棒的 Kenneth。生日快乐，我的大金毛。",
+    audioPlaceholder: "A tiny audio play button for an intimate recorded message or voice memo."
+  }
+];
+
+/* ════════════════════════════════════════
+   SCENARIOS
+════════════════════════════════════════ */
+const scenarios = [
+  {
+    id: 'summer-court',
+    nameEn: 'Summer Court',
+    nameZh: '夏夜球场',
+    bgClass: 'sc-summer-court',
+    atmClass: 'atm-summer-court',
+    angle: -90,
+    sounds: {
+      wind: { freq: 320, type: 'bandpass', label: 'breeze' },
+      sparks: { freq: 800, type: 'highpass', label: 'crickets' },
+      melody: { freq: 220, type: 'lowpass', label: 'vibes' }
+    }
+  },
+  {
+    id: 'winter-powder',
+    nameEn: 'Winter Powder',
+    nameZh: '纯白雪场',
+    bgClass: 'sc-winter-powder',
+    atmClass: 'atm-winter-powder',
+    angle: -45,
+    sounds: {
+      wind: { freq: 180, type: 'bandpass', label: 'wind' },
+      sparks: { freq: 600, type: 'highpass', label: 'powder' },
+      melody: { freq: 200, type: 'lowpass', label: 'melody' }
+    }
+  },
+  {
+    id: 'central-perk',
+    nameEn: 'Central Perk',
+    nameZh: '壁炉围炉',
+    bgClass: 'sc-central-perk',
+    atmClass: 'atm-central-perk',
+    angle: 0,
+    sounds: {
+      wind: { freq: 140, type: 'lowpass', label: 'warm air' },
+      sparks: { freq: 1200, type: 'highpass', label: 'crackle' },
+      melody: { freq: 260, type: 'lowpass', label: 'lo-fi' }
+    }
+  },
+  {
+    id: 'late-night',
+    nameEn: 'Late Night Oasis',
+    nameZh: '喧闹夜市',
+    bgClass: 'sc-late-night',
+    atmClass: 'atm-late-night',
+    angle: 45,
+    sounds: {
+      wind: { freq: 200, type: 'bandpass', label: 'street air' },
+      sparks: { freq: 900, type: 'highpass', label: 'wok sizzle' },
+      melody: { freq: 280, type: 'lowpass', label: 'night beat' }
+    }
+  },
+  {
+    id: 'puppy-grass',
+    nameEn: 'Puppy Grass',
+    nameZh: '小狗草地',
+    bgClass: 'sc-puppy-grass',
+    atmClass: 'atm-puppy-grass',
+    angle: 90,
+    sounds: {
+      wind: { freq: 260, type: 'bandpass', label: 'rustling' },
+      sparks: { freq: 700, type: 'highpass', label: 'paws' },
+      melody: { freq: 240, type: 'lowpass', label: 'meadow' }
+    }
+  }
+];
+
+/* ════════════════════════════════════════
+   AUDIO ENGINE
+════════════════════════════════════════ */
+let audioCtx = null;
+let audioNodes = { wind: null, sparks: null, melody: null };
+let masterGain = null;
+
+function ensureAudio() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  masterGain = audioCtx.createGain();
+  masterGain.gain.value = 0.6;
+  masterGain.connect(audioCtx.destination);
+}
+
+function makeNoiseNode(type, freq, gainVal) {
+  const bufferSize = audioCtx.sampleRate * 2;
+  const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+
+  const source = audioCtx.createBufferSource();
+  source.buffer = buffer;
+  source.loop = true;
+
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = type;
+  filter.frequency.value = freq;
+  filter.Q.value = 0.8;
+
+  const gain = audioCtx.createGain();
+  gain.gain.value = gainVal;
+
+  source.connect(filter);
+  filter.connect(gain);
+  gain.connect(masterGain);
+  source.start();
+
+  return { source, filter, gain };
+}
+
+function stopNode(node) {
+  if (!node) return;
+  try {
+    node.gain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.3);
+    setTimeout(() => { try { node.source.stop(); } catch(e) {} }, 600);
+  } catch(e) {}
+}
+
+function startScenarioAudio(scenario) {
+  ensureAudio();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+
+  Object.keys(audioNodes).forEach(key => stopNode(audioNodes[key]));
+
+  const s = scenario.sounds;
+  const sliders = {
+    wind: document.getElementById('knob-wind').value / 100,
+    sparks: document.getElementById('knob-sparks').value / 100,
+    melody: document.getElementById('knob-melody').value / 100
+  };
+
+  audioNodes.wind   = makeNoiseNode(s.wind.type,   s.wind.freq,   sliders.wind   * 0.08);
+  audioNodes.sparks = makeNoiseNode(s.sparks.type, s.sparks.freq, sliders.sparks * 0.06);
+  audioNodes.melody = makeNoiseNode(s.melody.type, s.melody.freq, sliders.melody * 0.05);
+}
+
+function updateNodeGain(key, value) {
+  if (!audioNodes[key]) return;
+  const maxGains = { wind: 0.08, sparks: 0.06, melody: 0.05 };
+  audioNodes[key].gain.gain.setTargetAtTime(value * maxGains[key], audioCtx.currentTime, 0.1);
+}
+
+/* click sound */
+function playClick() {
+  ensureAudio();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.type = 'square';
+  osc.frequency.setValueAtTime(1800, audioCtx.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(400, audioCtx.currentTime + 0.04);
+  g.gain.setValueAtTime(0.12, audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.08);
+  osc.connect(g);
+  g.connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime + 0.1);
+}
+
+/* ════════════════════════════════════════
+   SCENARIO DIAL
+════════════════════════════════════════ */
+let currentScenarioIdx = 0;
+
+function buildDial() {
+  const container = document.getElementById('dial-container');
+  const radius = 78;
+  const cx = 90, cy = 90;
+
+  scenarios.forEach((sc, i) => {
+    const angleDeg = sc.angle;
+    const angleRad = (angleDeg - 90) * Math.PI / 180;
+    const x = cx + radius * Math.cos(angleRad);
+    const y = cy + radius * Math.sin(angleRad);
+
+    const item = document.createElement('div');
+    item.className = 'dial-tick-item';
+    item.style.left = x + 'px';
+    item.style.top = y + 'px';
+    item.style.transform = 'translate(-50%, -50%)';
+    item.dataset.idx = i;
+
+    const dot = document.createElement('div');
+    dot.className = 'tick-dot' + (i === 0 ? ' active' : '');
+    dot.id = 'tick-dot-' + i;
+
+    const label = document.createElement('div');
+    label.className = 'tick-label' + (i === 0 ? ' active' : '');
+    label.id = 'tick-label-' + i;
+    label.innerHTML = sc.nameEn + '<br>' + sc.nameZh;
+
+    item.appendChild(dot);
+    item.appendChild(label);
+    item.addEventListener('click', () => selectScenario(i));
+    container.appendChild(item);
+  });
+
+  updateNeedle(0);
+}
+
+function updateNeedle(idx) {
+  const angleDeg = scenarios[idx].angle;
+  document.getElementById('dial-indicator').style.transform = `rotate(${angleDeg}deg)`;
+}
+
+function selectScenario(idx) {
+  if (idx === currentScenarioIdx) return;
+  playClick();
+
+  // update tick visuals
+  document.getElementById('tick-dot-' + currentScenarioIdx).classList.remove('active');
+  document.getElementById('tick-label-' + currentScenarioIdx).classList.remove('active');
+  document.getElementById('tick-dot-' + idx).classList.add('active');
+  document.getElementById('tick-label-' + idx).classList.add('active');
+
+  currentScenarioIdx = idx;
+  const sc = scenarios[idx];
+
+  // stage bg transition
+  const stageBg = document.getElementById('stage-bg');
+  stageBg.style.opacity = '0';
+  setTimeout(() => {
+    stageBg.className = sc.bgClass;
+    stageBg.style.opacity = '1';
+  }, 400);
+
+  // atmosphere
+  const atm = document.getElementById('atmosphere');
+  atm.style.opacity = '0';
+  setTimeout(() => {
+    atm.className = sc.atmClass;
+    atm.style.opacity = '1';
+  }, 400);
+
+  // labels
+  setTimeout(() => {
+    document.getElementById('sc-name-en').textContent = sc.nameEn;
+    document.getElementById('sc-name-zh').textContent = sc.nameZh;
+  }, 300);
+
+  // needle
+  updateNeedle(idx);
+
+  // audio
+  startScenarioAudio(sc);
+}
+
+/* ════════════════════════════════════════
+   KNOB SLIDERS
+════════════════════════════════════════ */
+function initSliders() {
+  [['wind', 'fill-wind'], ['sparks', 'fill-sparks'], ['melody', 'fill-melody']].forEach(([key, fillId]) => {
+    const slider = document.getElementById('knob-' + key);
+    const fill = document.getElementById(fillId);
+
+    slider.addEventListener('input', () => {
+      const pct = slider.value + '%';
+      fill.style.width = pct;
+      updateNodeGain(key, slider.value / 100);
+    });
+  });
+}
+
+/* ════════════════════════════════════════
+   PARTICLES
+════════════════════════════════════════ */
+function spawnParticles() {
+  const container = document.getElementById('particles');
+  for (let i = 0; i < 12; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    const size = Math.random() * 3 + 1;
+    p.style.cssText = `
+      width: ${size}px;
+      height: ${size}px;
+      left: ${Math.random() * 100}%;
+      animation-duration: ${8 + Math.random() * 14}s;
+      animation-delay: ${Math.random() * 10}s;
+      opacity: ${0.1 + Math.random() * 0.3};
+    `;
+    container.appendChild(p);
+  }
+}
+
+/* ════════════════════════════════════════
+   VU METERS (decorative)
+════════════════════════════════════════ */
+function buildVU() {
+  const container = document.getElementById('vu-meters');
+  for (let i = 0; i < 18; i++) {
+    const bar = document.createElement('div');
+    bar.className = 'vu-bar';
+    const h = 4 + Math.random() * 20;
+    bar.style.setProperty('--h', h + 'px');
+    bar.style.animationDuration = (0.6 + Math.random() * 1.2) + 's';
+    bar.style.animationDelay = (Math.random() * 0.8) + 's';
+    container.appendChild(bar);
+  }
+}
+
+/* ════════════════════════════════════════
+   FORTUNE COOKIE
+════════════════════════════════════════ */
+let usedIds = [];
+let currentMemory = null;
+
+function getNextMemory() {
+  if (usedIds.length === kennethMemories.length) usedIds = [];
+  const remaining = kennethMemories.filter(m => !usedIds.includes(m.id));
+  const pick = remaining[Math.floor(Math.random() * remaining.length)];
+  usedIds.push(pick.id);
+  return pick;
+}
+
+function renderMemory(mem) {
+  document.getElementById('f-tag').textContent = mem.tag;
+  document.getElementById('f-title').textContent = mem.title;
+  document.getElementById('f-content').textContent = mem.content;
+  document.getElementById('f-decoding').textContent = mem.decoding;
+
+  const media = document.getElementById('f-media');
+  media.innerHTML = '';
+
+  if (mem.type === 'image') {
+    const ph = document.createElement('div');
+    ph.className = 'fortune-image-placeholder';
+    ph.textContent = '[ ' + mem.imgPlaceholder + ' ]';
+    media.appendChild(ph);
+  } else if (mem.type === 'audio_card') {
+    const ph = document.createElement('div');
+    ph.className = 'fortune-audio-placeholder';
+    ph.innerHTML = `
+      <button class="audio-play-btn" title="Play voice memo">
+        <svg viewBox="0 0 24 24"><polygon points="5,3 19,12 5,21"/></svg>
+      </button>
+      <span class="audio-label">${mem.audioPlaceholder}</span>
+    `;
+    media.appendChild(ph);
+  }
+}
+
+function openFortune() {
+  playClick();
+  currentMemory = getNextMemory();
+  renderMemory(currentMemory);
+
+  const overlay = document.getElementById('fortune-overlay');
+  overlay.classList.add('visible');
+}
+
+function closeFortune() {
+  const overlay = document.getElementById('fortune-overlay');
+  overlay.classList.remove('visible');
+}
+
+function nextFortune() {
+  const card = document.getElementById('fortune-card');
+  card.style.transition = 'opacity 0.25s ease, transform 0.25s ease';
+  card.style.opacity = '0';
+  card.style.transform = 'translateY(12px) scale(0.97)';
+  setTimeout(() => {
+    currentMemory = getNextMemory();
+    renderMemory(currentMemory);
+    card.style.transition = 'opacity 0.35s ease, transform 0.35s ease';
+    card.style.opacity = '1';
+    card.style.transform = 'translateY(0) scale(1)';
+    playClick();
+  }, 280);
+}
+
+/* ════════════════════════════════════════
+   INIT
+════════════════════════════════════════ */
+document.addEventListener('DOMContentLoaded', () => {
+  buildDial();
+  initSliders();
+  spawnParticles();
+  buildVU();
+
+  // set initial atmosphere class
+  document.getElementById('atmosphere').className = scenarios[0].atmClass;
+
+  document.getElementById('cookie-btn').addEventListener('click', openFortune);
+  document.getElementById('btn-back').addEventListener('click', closeFortune);
+  document.getElementById('btn-next').addEventListener('click', nextFortune);
+
+  // close on overlay backdrop click
+  document.getElementById('fortune-overlay').addEventListener('click', (e) => {
+    if (e.target === e.currentTarget) closeFortune();
+  });
+
+  // start audio on first user interaction
+  document.addEventListener('click', () => {
+    if (!audioCtx) startScenarioAudio(scenarios[0]);
+  }, { once: true });
+});
+</script>
+</body>
+</html>
