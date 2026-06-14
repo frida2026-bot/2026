@@ -692,12 +692,31 @@
       to   { height: var(--h); background: var(--gold); }
     }
 
-    /* scenario-specific stage backgrounds */
-    .sc-summer-court  { background: radial-gradient(ellipse 70% 80% at 60% 40%, rgba(255,200,50,0.18) 0%, transparent 60%), linear-gradient(160deg, #0D1B2E 0%, #162035 50%, #1A2840 100%); }
-    .sc-winter-powder { background: radial-gradient(ellipse 80% 60% at 50% 20%, rgba(240,230,200,0.22) 0%, transparent 60%), linear-gradient(160deg, #D8E4F0 0%, #C5D4E8 40%, #A8BDD4 100%); }
-    .sc-central-perk  { background: radial-gradient(ellipse 60% 70% at 40% 60%, rgba(200,120,40,0.25) 0%, transparent 55%), linear-gradient(160deg, #1A2018 0%, #212B1E 50%, #2A1F0E 100%); }
-    .sc-late-night    { background: radial-gradient(ellipse 70% 60% at 55% 45%, rgba(220,60,40,0.18) 0%, transparent 55%), linear-gradient(160deg, #1A0E08 0%, #220D0A 50%, #1E1208 100%); }
-    .sc-puppy-grass   { background: radial-gradient(ellipse 80% 60% at 45% 30%, rgba(100,160,60,0.2) 0%, transparent 60%), linear-gradient(160deg, #0F1A0A 0%, #192210 50%, #1E2A14 100%); }
+    /* scenario-specific stage backgrounds — gradient only, glow is separate #stage-glow div */
+    .sc-summer-court  { background: linear-gradient(160deg, #0d1b2a 0%, #1a2f4a 50%, #2a3a1a 100%); }
+    .sc-winter-powder { background: linear-gradient(160deg, #d8e8f0 0%, #eef4f8 50%, #f8f0e0 100%); }
+    .sc-central-perk  { background: linear-gradient(160deg, #1a1208 0%, #2a1e0e 50%, #1e1a10 100%); }
+    .sc-late-night    { background: linear-gradient(160deg, #120810 0%, #1e0e14 50%, #1a1008 100%); }
+    .sc-puppy-grass   { background: linear-gradient(160deg, #0e1a0a 0%, #1a2e12 50%, #142010 100%); }
+
+    /* per-scenario glow orb — absolutely positioned inside #stage */
+    #stage-glow {
+      position: absolute;
+      width: 120vw;
+      height: 120vw;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      pointer-events: none;
+      transition: background 0.8s ease, opacity 0.8s ease;
+      z-index: 1;
+    }
+    .glow-summer-court  { background: radial-gradient(circle, rgba(255,200,80,0.12) 0%, transparent 65%); }
+    .glow-winter-powder { background: none; }
+    .glow-central-perk  { background: radial-gradient(circle, rgba(220,100,40,0.15) 0%, transparent 65%); }
+    .glow-late-night    { background: radial-gradient(circle, rgba(220,60,60,0.12) 0%, transparent 65%); }
+    .glow-puppy-grass   { background: radial-gradient(circle, rgba(80,180,60,0.10) 0%, transparent 65%); }
 
     /* atmosphere glows per scenario */
     .atm-summer-court  { background: radial-gradient(ellipse 80% 60% at 60% 30%, rgba(255,200,60,0.09), transparent 70%); }
@@ -805,6 +824,7 @@
   <!-- ── STAGE ── -->
   <section id="stage">
     <div id="stage-bg" class="sc-summer-court"></div>
+    <div id="stage-glow" class="glow-summer-court"></div>
     <div id="particles"></div>
 
     <div class="stage-title">
@@ -1032,6 +1052,7 @@ const scenarios = [
     nameEn: 'Summer Court',
     nameZh: '夏夜球场',
     bgClass: 'sc-summer-court',
+    glowClass: 'glow-summer-court',
     atmClass: 'atm-summer-court',
     angle: -90,
     sounds: {
@@ -1045,6 +1066,7 @@ const scenarios = [
     nameEn: 'Winter Powder',
     nameZh: '纯白雪场',
     bgClass: 'sc-winter-powder',
+    glowClass: 'glow-winter-powder',
     atmClass: 'atm-winter-powder',
     angle: -45,
     sounds: {
@@ -1058,6 +1080,7 @@ const scenarios = [
     nameEn: 'Central Perk',
     nameZh: '壁炉围炉',
     bgClass: 'sc-central-perk',
+    glowClass: 'glow-central-perk',
     atmClass: 'atm-central-perk',
     angle: 0,
     sounds: {
@@ -1071,6 +1094,7 @@ const scenarios = [
     nameEn: 'Late Night Oasis',
     nameZh: '喧闹夜市',
     bgClass: 'sc-late-night',
+    glowClass: 'glow-late-night',
     atmClass: 'atm-late-night',
     angle: 45,
     sounds: {
@@ -1084,6 +1108,7 @@ const scenarios = [
     nameEn: 'Puppy Grass',
     nameZh: '小狗草地',
     bgClass: 'sc-puppy-grass',
+    glowClass: 'glow-puppy-grass',
     atmClass: 'atm-puppy-grass',
     angle: 90,
     sounds: {
@@ -1243,12 +1268,16 @@ function selectScenario(idx) {
   currentScenarioIdx = idx;
   const sc = scenarios[idx];
 
-  // stage bg transition
+  // stage bg + glow transition
   const stageBg = document.getElementById('stage-bg');
+  const stageGlow = document.getElementById('stage-glow');
   stageBg.style.opacity = '0';
+  stageGlow.style.opacity = '0';
   setTimeout(() => {
     stageBg.className = sc.bgClass;
+    stageGlow.className = sc.glowClass;
     stageBg.style.opacity = '1';
+    stageGlow.style.opacity = '1';
   }, 400);
 
   // atmosphere
@@ -1404,8 +1433,9 @@ document.addEventListener('DOMContentLoaded', () => {
   spawnParticles();
   buildVU();
 
-  // set initial atmosphere class
+  // set initial atmosphere + glow classes
   document.getElementById('atmosphere').className = scenarios[0].atmClass;
+  document.getElementById('stage-glow').className = scenarios[0].glowClass;
 
   document.getElementById('cookie-btn').addEventListener('click', openFortune);
   document.getElementById('btn-back').addEventListener('click', closeFortune);
